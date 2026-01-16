@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Claude Code Conversation Viewer</title>
+    <style>
+        :root {
+            --bg-primary: #1a1a2e;
+            --bg-secondary: #16213e;
+            --bg-tertiary: #0f3460;
+            --accent: #e94560;
+            --accent-secondary: #533483;
+            --text-primary: #eaeaea;
+            --text-secondary: #a0a0a0;
+            --user-bg: #1e3a5f;
+            --assistant-bg: #2d2d44;
+            --tool-bg: #1a2f1a;
+            --thinking-bg: #3d2d1a;
+            --code-bg: #0d1117;
+            --border-radius: 12px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 40px 20px;
+            background: linear-gradient(135deg, var(--bg-tertiary) 0%, var(--accent-secondary) 100%);
+            border-radius: var(--border-radius);
+            margin-bottom: 30px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, var(--accent), #ff6b6b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        header .meta {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px 25px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: var(--accent);
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Drop Zone Styles */
+        .drop-zone {
+            border: 3px dashed var(--accent-secondary);
+            border-radius: var(--border-radius);
+            padding: 60px 40px;
+            text-align: center;
+            margin-bottom: 30px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: rgba(83, 52, 131, 0.1);
+        }
+
+        .drop-zone:hover, .drop-zone.drag-over {
+            border-color: var(--accent);
+            background: rgba(233, 69, 96, 0.1);
+            transform: scale(1.02);
+        }
+
+        .drop-zone-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+        }
+
+        .drop-zone h2 {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+            color: var(--text-primary);
+        }
+
+        .drop-zone p {
+            color: var(--text-secondary);
+            margin-bottom: 15px;
+        }
+
+        .drop-zone .file-input-label {
+            display: inline-block;
+            padding: 10px 25px;
+            background: var(--accent);
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .drop-zone .file-input-label:hover {
+            background: #d63a52;
+            transform: translateY(-2px);
+        }
+
+        .drop-zone input[type="file"] {
+            display: none;
+        }
+
+        .loaded-file-info {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+        }
+
+        .loaded-file-info .filename {
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .loaded-file-info button {
+            padding: 5px 15px;
+            border: 1px solid var(--text-secondary);
+            background: transparent;
+            color: var(--text-secondary);
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        .loaded-file-info button:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .controls button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .controls button:hover {
+            background: var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .controls button.active {
+            background: var(--accent);
+        }
+
+        .message {
+            margin-bottom: 20px;
+            border-radius: var(--border-radius);
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-header {
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+        }
+
+        .message.user .message-header {
+            background: linear-gradient(90deg, #0d7377, #14919b);
+            font-size: 1.1rem;
+            letter-spacing: 1.5px;
+        }
+
+        .message.assistant .message-header {
+            background: linear-gradient(90deg, var(--assistant-bg), #3d3d54);
+        }
+
+        .message.user {
+            border: 2px solid #14919b;
+            transform: scale(1.01);
+        }
+
+        .role-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+        }
+
+        .message.user .role-icon {
+            background: #14919b;
+            width: 38px;
+            height: 38px;
+            font-size: 1.2rem;
+        }
+
+        .message.assistant .role-icon {
+            background: var(--accent-secondary);
+        }
+
+        .message-content {
+            padding: 20px;
+            background: var(--bg-secondary);
+        }
+
+        .message.user .message-content {
+            background: rgba(13, 115, 119, 0.15);
+            font-size: 1.05rem;
+            padding: 25px;
+        }
+
+        .message.assistant .message-content {
+            background: rgba(45, 45, 68, 0.3);
+        }
+
+        /* Tool Output messages (Claude's tool results) */
+        .message.tool-output .message-header {
+            background: linear-gradient(90deg, #2e5a2e, #3d7a3d);
+            font-size: 0.95rem;
+        }
+
+        .message.tool-output .role-icon {
+            background: #4caf50;
+        }
+
+        .message.tool-output .message-content {
+            background: rgba(46, 90, 46, 0.2);
+        }
+
+        .message.tool-output {
+            border-left: 3px solid #4caf50;
+            opacity: 0.9;
+            font-size: 0.9rem;
+        }
+
+        .text-block {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .tool-block {
+            background: var(--tool-bg);
+            border-left: 4px solid #4caf50;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .tool-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            color: #81c784;
+            font-weight: 600;
+        }
+
+        .tool-inputs {
+            background: var(--code-bg);
+            padding: 12px;
+            border-radius: 6px;
+            font-family: 'Fira Code', 'Consolas', monospace;
+            font-size: 0.85rem;
+            overflow-x: auto;
+        }
+
+        .tool-input-key {
+            color: #79c0ff;
+        }
+
+        .tool-input-value {
+            color: #a5d6ff;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .thinking-block {
+            background: var(--thinking-bg);
+            border-left: 4px solid #ff9800;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 0 8px 8px 0;
+            font-style: italic;
+            color: var(--text-secondary);
+        }
+
+        .thinking-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            color: #ffb74d;
+            font-weight: 600;
+            font-style: normal;
+        }
+
+        .tool-result-block {
+            background: rgba(76, 175, 80, 0.1);
+            border-left: 4px solid #2e7d32;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .tool-result-header {
+            color: #66bb6a;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        pre, code {
+            font-family: 'Fira Code', 'Consolas', monospace;
+            background: var(--code-bg);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+
+        pre {
+            padding: 15px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .collapsed .message-content {
+            display: none;
+        }
+
+        .collapse-toggle {
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .collapse-toggle:hover {
+            opacity: 0.8;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .search-box {
+            width: 100%;
+            max-width: 400px;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            font-size: 1rem;
+            margin-bottom: 20px;
+        }
+
+        .search-box::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .search-box:focus {
+            outline: 2px solid var(--accent);
+        }
+
+        .message-number {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-left: auto;
+        }
+
+        .viewer-content {
+            display: none;
+        }
+
+        .viewer-content.active {
+            display: block;
+        }
+
+        @media (max-width: 600px) {
+            header h1 {
+                font-size: 1.8rem;
+            }
+
+            .stats {
+                gap: 15px;
+            }
+
+            .stat {
+                padding: 10px 15px;
+            }
+
+            .message-content {
+                padding: 15px;
+            }
+
+            .drop-zone {
+                padding: 40px 20px;
+            }
+
+            .drop-zone-icon {
+                font-size: 3rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Claude Code Conversation Viewer</h1>
+            <p class="meta" id="file-meta">Drop a JSON file to view conversation</p>
+            <div class="stats" id="stats-container" style="display: none;">
+                <div class="stat">
+                    <div class="stat-value" id="total-messages">0</div>
+                    <div class="stat-label">Messages</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="user-messages">0</div>
+                    <div class="stat-label">User</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="assistant-messages">0</div>
+                    <div class="stat-label">Assistant</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="tool-calls">0</div>
+                    <div class="stat-label">Tool Calls</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Drop Zone -->
+        <div class="drop-zone" id="drop-zone">
+            <div class="drop-zone-icon">📁</div>
+            <h2>Drop your conversation JSON here</h2>
+            <p>Or click to browse files</p>
+            <label class="file-input-label">
+                Choose File
+                <input type="file" id="file-input" accept=".json">
+            </label>
+            <p style="margin-top: 20px; font-size: 0.85rem;">
+                Supports JSON files exported from Claude Code conversations
+            </p>
+        </div>
+
+        <!-- Viewer Content (hidden until file loaded) -->
+        <div class="viewer-content" id="viewer-content">
+            <div class="loaded-file-info" id="loaded-file-info">
+                <span>Loaded: <span class="filename" id="loaded-filename"></span></span>
+                <button id="load-another">Load Another</button>
+            </div>
+
+            <div style="text-align: center;">
+                <input type="text" class="search-box" id="search" placeholder="Search conversation...">
+            </div>
+
+            <div class="controls">
+                <button id="show-all" class="active">Show All</button>
+                <button id="show-user">User Only</button>
+                <button id="show-assistant">Assistant Only</button>
+                <button id="toggle-tools">Hide Tools</button>
+                <button id="toggle-thinking">Hide Thinking</button>
+                <button id="toggle-tool-output">Hide Tool Output</button>
+                <button id="expand-all">Expand All</button>
+                <button id="collapse-all">Collapse All</button>
+            </div>
+
+            <div id="conversation"></div>
+        </div>
+    </div>
+
+    <script>
+        let conversationData = null;
+        let showTools = true;
+        let showThinking = true;
+        let showToolOutput = true;
+        let currentFilename = '';
+
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const viewerContent = document.getElementById('viewer-content');
+        const statsContainer = document.getElementById('stats-container');
+        const fileMeta = document.getElementById('file-meta');
+
+        // Drag and drop handlers
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+
+        dropZone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        // Click to open file dialog
+        dropZone.addEventListener('click', (e) => {
+            if (e.target !== fileInput && !e.target.closest('.file-input-label')) {
+                fileInput.click();
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        // Load another file button
+        document.getElementById('load-another').addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        function handleFile(file) {
+            if (!file.name.endsWith('.json')) {
+                alert('Please select a JSON file');
+                return;
+            }
+
+            currentFilename = file.name;
+            const reader = new FileReader();
+
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    loadConversation(data);
+                } catch (error) {
+                    alert('Error parsing JSON file: ' + error.message);
+                }
+            };
+
+            reader.onerror = () => {
+                alert('Error reading file');
+            };
+
+            reader.readAsText(file);
+        }
+
+        function loadConversation(data) {
+            // Handle different JSON structures
+            if (data.messages && Array.isArray(data.messages)) {
+                conversationData = data;
+            } else if (Array.isArray(data)) {
+                conversationData = { messages: data };
+            } else {
+                alert('Invalid conversation format. Expected { messages: [...] } or an array of messages.');
+                return;
+            }
+
+            // Update UI
+            dropZone.style.display = 'none';
+            viewerContent.classList.add('active');
+            statsContainer.style.display = 'flex';
+
+            // Update filename display
+            document.getElementById('loaded-filename').textContent = currentFilename;
+
+            // Update meta info
+            const source = data.source || currentFilename;
+            const extractedAt = data.extracted_at ? new Date(data.extracted_at).toLocaleString() : '';
+            fileMeta.textContent = extractedAt ? `Extracted: ${extractedAt}` : source;
+
+            renderConversation();
+            updateStats();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatContent(text) {
+            if (!text) return '';
+
+            // Escape HTML
+            let formatted = escapeHtml(text);
+
+            // Format code blocks
+            formatted = formatted.replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
+
+            // Format inline code
+            formatted = formatted.replace(/`([^`]+)`/g, '<code>$1</code>');
+
+            return formatted;
+        }
+
+        function renderBlocks(blocks) {
+            if (!blocks || blocks.length === 0) return '';
+
+            return blocks.map(block => {
+                if (block.type === 'text' && block.text) {
+                    return `<div class="text-block">${formatContent(block.text)}</div>`;
+                } else if (block.type === 'tool_use') {
+                    const inputsHtml = block.inputs ? Object.entries(block.inputs).map(([key, value]) =>
+                        `<div><span class="tool-input-key">${escapeHtml(key)}:</span> <span class="tool-input-value">${escapeHtml(String(value))}</span></div>`
+                    ).join('') : '';
+
+                    return `
+                        <div class="tool-block" ${!showTools ? 'style="display:none"' : ''}>
+                            <div class="tool-header">
+                                <span>🔧</span>
+                                <span>Tool: ${escapeHtml(block.tool || block.name || 'unknown')}</span>
+                            </div>
+                            ${inputsHtml ? `<div class="tool-inputs">${inputsHtml}</div>` : ''}
+                        </div>
+                    `;
+                } else if (block.type === 'thinking' && block.thinking) {
+                    return `
+                        <div class="thinking-block" ${!showThinking ? 'style="display:none"' : ''}>
+                            <div class="thinking-header">
+                                <span>💭</span>
+                                <span>Thinking</span>
+                            </div>
+                            <div>${escapeHtml(block.thinking)}</div>
+                        </div>
+                    `;
+                }
+                return '';
+            }).join('');
+        }
+
+        function renderToolResults(toolResults) {
+            if (!toolResults || toolResults.length === 0) return '';
+
+            return toolResults.map(result => `
+                <div class="tool-result-block">
+                    <div class="tool-result-header">📋 Tool Result</div>
+                    <pre>${escapeHtml(result.content || JSON.stringify(result, null, 2))}</pre>
+                </div>
+            `).join('');
+        }
+
+        function renderConversation(filter = 'all', searchTerm = '') {
+            const container = document.getElementById('conversation');
+            const messages = conversationData.messages;
+
+            let html = '';
+            let visibleCount = 0;
+
+            messages.forEach((msg, index) => {
+                // Filter by role
+                if (filter === 'user' && msg.role !== 'user') return;
+                if (filter === 'assistant' && msg.role !== 'assistant') return;
+
+                // Skip user messages with no actual content AND no tool results
+                if (msg.role === 'user') {
+                    const hasText = msg.content && msg.content.trim();
+                    const hasTextBlocks = msg.blocks && msg.blocks.some(b => b.type === 'text' && b.text && b.text.trim());
+                    const hasToolResults = msg.tool_results && msg.tool_results.length > 0;
+                    if (!hasText && !hasTextBlocks && !hasToolResults) return;
+                }
+
+                // Search filter
+                const content = JSON.stringify(msg).toLowerCase();
+                if (searchTerm && !content.includes(searchTerm.toLowerCase())) return;
+
+                visibleCount++;
+
+                // Determine if this is a tool output message (user message with only tool results)
+                const hasUserText = msg.role === 'user' && (
+                    (msg.content && msg.content.trim()) ||
+                    (msg.blocks && msg.blocks.some(b => b.type === 'text' && b.text && b.text.trim()))
+                );
+                const hasToolResults = msg.tool_results && msg.tool_results.length > 0;
+                const isToolOutputOnly = msg.role === 'user' && !hasUserText && hasToolResults;
+
+                let roleIcon, roleLabel, messageClass;
+                if (isToolOutputOnly) {
+                    roleIcon = '🔧';
+                    roleLabel = 'Tool Output';
+                    messageClass = 'tool-output';
+                } else if (msg.role === 'user') {
+                    roleIcon = '👤';
+                    roleLabel = 'USER MESSAGE';
+                    messageClass = 'user';
+                } else {
+                    roleIcon = '🤖';
+                    roleLabel = 'Claude';
+                    messageClass = 'assistant';
+                }
+
+                let contentHtml = '';
+                if (msg.blocks && msg.blocks.length > 0) {
+                    contentHtml = renderBlocks(msg.blocks);
+                } else if (msg.content) {
+                    contentHtml = `<div class="text-block">${formatContent(msg.content)}</div>`;
+                }
+
+                // Show tool results for tool-output messages
+                if (hasToolResults && isToolOutputOnly) {
+                    contentHtml += renderToolResults(msg.tool_results);
+                }
+
+                html += `
+                    <div class="message ${messageClass}" data-index="${index}">
+                        <div class="message-header collapse-toggle" onclick="toggleMessage(${index})">
+                            <div class="role-icon">${roleIcon}</div>
+                            <span>${roleLabel}</span>
+                            <span class="message-number">#${index + 1}</span>
+                        </div>
+                        <div class="message-content">
+                            ${contentHtml || '<em style="color: var(--text-secondary);">(No content)</em>'}
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html || '<p style="text-align: center; color: var(--text-secondary);">No messages match your criteria.</p>';
+        }
+
+        function updateStats() {
+            const messages = conversationData.messages;
+            // Count user messages with actual text content
+            const userCount = messages.filter(m => {
+                if (m.role !== 'user') return false;
+                const hasText = m.content && m.content.trim();
+                const hasTextBlocks = m.blocks && m.blocks.some(b => b.type === 'text' && b.text && b.text.trim());
+                return hasText || hasTextBlocks;
+            }).length;
+            const assistantCount = messages.filter(m => m.role === 'assistant').length;
+            // Count tool output messages
+            const toolOutputCount = messages.filter(m => {
+                if (m.role !== 'user') return false;
+                const hasText = m.content && m.content.trim();
+                const hasTextBlocks = m.blocks && m.blocks.some(b => b.type === 'text' && b.text && b.text.trim());
+                const hasToolResults = m.tool_results && m.tool_results.length > 0;
+                return !hasText && !hasTextBlocks && hasToolResults;
+            }).length;
+            const toolCount = messages.reduce((acc, m) => {
+                if (m.blocks) {
+                    return acc + m.blocks.filter(b => b.type === 'tool_use').length;
+                }
+                return acc;
+            }, 0);
+
+            document.getElementById('total-messages').textContent = userCount + assistantCount + toolOutputCount;
+            document.getElementById('user-messages').textContent = userCount;
+            document.getElementById('assistant-messages').textContent = assistantCount;
+            document.getElementById('tool-calls').textContent = toolCount + ' (' + toolOutputCount + ' outputs)';
+        }
+
+        function toggleMessage(index) {
+            const msg = document.querySelector(`.message[data-index="${index}"]`);
+            msg.classList.toggle('collapsed');
+        }
+
+        // Event listeners
+        document.getElementById('show-all').addEventListener('click', function() {
+            document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            renderConversation('all', document.getElementById('search').value);
+        });
+
+        document.getElementById('show-user').addEventListener('click', function() {
+            document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            renderConversation('user', document.getElementById('search').value);
+        });
+
+        document.getElementById('show-assistant').addEventListener('click', function() {
+            document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            renderConversation('assistant', document.getElementById('search').value);
+        });
+
+        document.getElementById('toggle-tools').addEventListener('click', function() {
+            showTools = !showTools;
+            this.textContent = showTools ? 'Hide Tools' : 'Show Tools';
+            document.querySelectorAll('.tool-block').forEach(el => {
+                el.style.display = showTools ? 'block' : 'none';
+            });
+        });
+
+        document.getElementById('toggle-thinking').addEventListener('click', function() {
+            showThinking = !showThinking;
+            this.textContent = showThinking ? 'Hide Thinking' : 'Show Thinking';
+            document.querySelectorAll('.thinking-block').forEach(el => {
+                el.style.display = showThinking ? 'block' : 'none';
+            });
+        });
+
+        document.getElementById('toggle-tool-output').addEventListener('click', function() {
+            showToolOutput = !showToolOutput;
+            this.textContent = showToolOutput ? 'Hide Tool Output' : 'Show Tool Output';
+            document.querySelectorAll('.message.tool-output').forEach(el => {
+                el.style.display = showToolOutput ? 'block' : 'none';
+            });
+        });
+
+        document.getElementById('expand-all').addEventListener('click', function() {
+            document.querySelectorAll('.message').forEach(m => m.classList.remove('collapsed'));
+        });
+
+        document.getElementById('collapse-all').addEventListener('click', function() {
+            document.querySelectorAll('.message').forEach(m => m.classList.add('collapsed'));
+        });
+
+        document.getElementById('search').addEventListener('input', function() {
+            const filter = document.querySelector('.controls button.active').id.replace('show-', '');
+            renderConversation(filter === 'all' ? 'all' : filter, this.value);
+        });
+    </script>
+</body>
+</html>

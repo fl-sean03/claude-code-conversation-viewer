@@ -1,0 +1,9 @@
+# Raw conversation data (large files - users should generate their own)
+*.jsonl
+
+# Example conversation (optional - can be included for demo)
+# conversation_detailed.json
+
+# OS files
+.DS_Store
+Thumbs.db
